@@ -33,6 +33,24 @@ def main(argv=None):
         except Exception:  # noqa: BLE001
             pass
 
+    if "--selftest-video" in argv:
+        # Used by the build to check the video engine works inside the .exe.
+        import json
+
+        i = argv.index("--selftest-video")
+        url, out = argv[i + 1], argv[i + 2]
+        from .engine import video
+
+        try:
+            info = video.fetch_info(url)
+            res = {"ok": bool(info.get("heights")), "title": info["title"], "heights": info["heights"],
+                   "deno": video.deno_path(), "ffmpeg": video.ffmpeg_dir()}
+        except Exception as e:  # noqa: BLE001
+            res = {"ok": False, "error": str(e)[:500], "deno": video.deno_path()}
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(res, f, indent=1)
+        return 0
+
     bridge = Bridge(BRIDGE_PORT)
     bridge_ok = bridge.start()
     if not bridge_ok and _already_running():

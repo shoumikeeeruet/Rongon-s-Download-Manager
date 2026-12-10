@@ -42,6 +42,13 @@ jobs:
           Get-ChildItem ffmpeg_tmp -Recurse -Include ffmpeg.exe,ffprobe.exe | Copy-Item -Destination ffmpeg
           Get-ChildItem ffmpeg
 
+      - name: Get Deno (needed by yt-dlp for YouTube)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip" -OutFile deno.zip
+          Expand-Archive deno.zip -DestinationPath deno
+          Get-ChildItem deno
+
       - name: Build app with PyInstaller
         run: >
           pyinstaller --noconfirm --windowed --name RongonsDM
@@ -49,7 +56,9 @@ jobs:
           --add-data "assets;assets"
           --add-data "extension;extension"
           --add-data "ffmpeg;ffmpeg"
+          --add-data "deno;deno"
           --collect-submodules yt_dlp
+          --collect-all yt_dlp_ejs
           --exclude-module tkinter
           main.py
 
@@ -62,6 +71,13 @@ jobs:
           $r = Invoke-RestMethod http://127.0.0.1:47800/ping
           Write-Host "App answered: $($r.app) $($r.version)"
           Stop-Process $p.Id -Force
+
+      - name: Video engine check (YouTube)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Start-Process dist\RongonsDM\RongonsDM.exe -ArgumentList "--selftest-video","https://www.youtube.com/watch?v=jNQXAC9IVRw","$PWD\selftest.json" -Wait
+          Get-Content selftest.json
 
       - name: Install Inno Setup if missing
         shell: pwsh

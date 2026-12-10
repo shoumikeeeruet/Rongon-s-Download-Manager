@@ -177,9 +177,11 @@ class AddDialog(QDialog):
         if err:
             msg = str(err).replace("ERROR: ", "")
             self.state.setText("Could not check the link: " + msg[:160] + "\nYou can still try to download it.")
-            if not self.name.text():
+            if not self.name.text() and self.kind != "video":
                 from ..util import filename_from_url
                 self.name.setText(filename_from_url(self.url.text().strip()))
+            elif self.kind == "video" and not self.name.text():
+                self.name.setText("Video")
             self._set_kind(self.kind)
             return
         kind, info = res
@@ -461,12 +463,14 @@ class SettingsDialog(QDialog):
             self.quality.addItem(label, key)
         self.quality.setCurrentIndex(max(0, self.quality.findData(settings["video_quality"])))
         ff = video.ffmpeg_dir()
+        js = video.deno_path()
         try:
             import yt_dlp
             ver = yt_dlp.version.__version__
         except Exception:  # noqa: BLE001
             ver = "missing"
-        info = QLabel(f"Video engine: yt-dlp {ver}<br>ffmpeg: {'found' if ff else 'not found (needed for best quality and MP3)'}")
+        info = QLabel(f"Video engine: yt-dlp {ver}<br>ffmpeg: {'found' if ff else 'not found (needed for best quality and MP3)'}"
+                      f"<br>YouTube helper (Deno): {'found' if js else 'not found - YouTube may fail'}")
         info.setObjectName("hint")
         vf.addRow("Default quality", self.quality)
         vf.addRow("", info)

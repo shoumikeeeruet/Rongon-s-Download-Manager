@@ -6,3 +6,4 @@ out/
 ffmpeg/
 *.spec
 .venv/
+deno/

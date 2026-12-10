@@ -27,17 +27,54 @@ def ffmpeg_dir():
     return os.path.dirname(found) if found else None
 
 
+def deno_path():
+    """Deno runs YouTube's JavaScript checks. Without it YouTube gives
+    'Requested format is not available'."""
+    for name in ("deno.exe", "deno"):
+        p = resource_path("deno", name)
+        if os.path.isfile(p):
+            return p
+    return shutil.which("deno")
+
+
+def engine_opts():
+    """Options every yt-dlp call needs (JavaScript runtime for YouTube)."""
+    runtimes = {}
+    d = deno_path()
+    if d:
+        runtimes["deno"] = {"path": d}
+    node = shutil.which("node")
+    if node:
+        runtimes["node"] = {"path": node}
+    opts = {"js_runtimes": runtimes or {"deno": {}}}
+    import importlib.util
+
+    if importlib.util.find_spec("yt_dlp_ejs") is None:   # solver scripts not bundled
+        opts["remote_components"] = ["ejs:github"]
+    return opts
+
+
+def clean_headers(url, headers, user_agent=None):
+    """yt-dlp picks its own browser identity per site; for YouTube, browser
+    cookies/User-Agent from the extension often break it, so drop them there."""
+    out = {k: v for k, v in (headers or {}).items() if v and k.lower() != "user-agent"}
+    host = (url.split("/")[2] if "://" in url else "").lower()
+    if any(h in host for h in ("youtube.com", "youtu.be", "googlevideo.com")):
+        out.pop("Cookie", None)
+    return out
+
+
 def format_for(quality, have_ffmpeg=True):
     if quality == "audio":
         return "bestaudio/best"
     if not have_ffmpeg:
         # Without ffmpeg we can't join video + audio, so use single files.
         if quality == "best":
-            return "best"
-        return f"best[height<={quality}]/best"
+            return "b/bv*/ba"
+        return f"b[height<={quality}]/b/bv*/ba"
     if quality == "best":
-        return "bv*+ba/b"
-    return f"bv*[height<={quality}]+ba/b[height<={quality}]/bv*+ba/b"
+        return "bv*+ba/b/bv*/ba"
+    return f"bv*[height<={quality}]+ba/b[height<={quality}]/bv*+ba/b/bv*/ba"
 
 
 class _Quiet:
@@ -69,8 +106,10 @@ def fetch_info(url, headers=None, timeout=30):
         "noplaylist": True,
         "socket_timeout": timeout,
         "logger": _Quiet(),
-        "http_headers": {k: v for k, v in (headers or {}).items() if v},
+        "http_headers": clean_headers(url, headers),
+        "ignore_no_formats_error": True,
     }
+    opts.update(engine_opts())
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=False)
     if info.get("_type") == "playlist" and info.get("entries"):
@@ -160,8 +199,7 @@ class VideoDownload:
         it = self.item
         ff = ffmpeg_dir()
         quality = it.video_quality or "best"
-        headers = {"User-Agent": self.user_agent} if self.user_agent else {}
-        headers.update({k: v for k, v in (it.headers or {}).items() if v})
+        headers = clean_headers(it.url, it.headers)
         opts = {
             "format": format_for(quality, bool(ff)),
             "outtmpl": os.path.join(it.folder, "%(title).150B.%(ext)s"),
@@ -179,6 +217,7 @@ class VideoDownload:
             "http_headers": headers,
             "overwrites": False,
         }
+        opts.update(engine_opts())
         if ff:
             opts["ffmpeg_location"] = ff
             if quality == "audio":
