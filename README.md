@@ -24,6 +24,7 @@ Go to **[Releases → Latest build](../../releases/tag/latest)** and get:
 
 **Browser integration (Chrome, Edge, Brave)**
 - Catches downloads from the browser automatically and sends them to RDM.
+- **"Download this video" button** appears on top of any video player (like IDM). Click it, or open ▾ to choose quality (1080p, 720p, MP3...).
 - Right-click menu: *Download link*, *Download all links on this page*, *Grab video from this page*.
 - Finds videos/audio a page plays and lists them in the extension popup.
 - Sends your browser cookies, so downloads that need login also work.

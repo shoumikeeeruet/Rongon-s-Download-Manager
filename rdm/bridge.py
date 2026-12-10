@@ -84,6 +84,7 @@ class Bridge:
                                 "cookies": str(d.get("cookies") or ""),
                                 "useragent": str(d.get("useragent") or ""),
                                 "kind": "video" if d.get("kind") == "video" else "file",
+                                "quality": str(d.get("quality") or "")[:10],
                                 "size": int(d.get("size") or -1) if str(d.get("size") or "").lstrip("-").isdigit() else -1,
                             })
                             ok += 1

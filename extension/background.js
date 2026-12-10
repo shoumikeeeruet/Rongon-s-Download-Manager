@@ -20,7 +20,7 @@ function baseName(p) {
 }
 
 async function settings() {
-  return chrome.storage.local.get({ enabled: true, minSizeKB: 0 });
+  return chrome.storage.local.get({ enabled: true, minSizeKB: 0, showButton: true });
 }
 
 async function appAlive() {
@@ -102,7 +102,14 @@ function makeMenus() {
     chrome.contextMenus.create({ id: "rdm-page", title: "Grab video from this page with RDM", contexts: ["page", "frame"] });
   });
 }
-chrome.runtime.onInstalled.addListener(makeMenus);
+chrome.runtime.onInstalled.addListener(async () => {
+  makeMenus();
+  // Put the video button into tabs that were already open.
+  const tabs = await chrome.tabs.query({ url: ["http://*/*", "https://*/*"] });
+  for (const t of tabs) {
+    chrome.scripting.executeScript({ target: { tabId: t.id, allFrames: true }, files: ["content.js"] }).catch(() => {});
+  }
+});
 chrome.runtime.onStartup.addListener(makeMenus);
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -181,6 +188,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       reply({ ok: true });
     } else if (msg.type === "send") {
       reply({ ok: await sendToApp(msg.payload) });
+    } else if (msg.type === "mediaForTab") {
+      reply({ media: (sender.tab && media[sender.tab.id]) || [] });
+    } else if (msg.type === "toggleButton") {
+      await chrome.storage.local.set({ showButton: msg.enabled });
+      reply({ ok: true });
     }
   })();
   return true;

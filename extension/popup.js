@@ -17,6 +17,10 @@ function size(n) {
   en.checked = st.enabled;
   en.onchange = () => chrome.runtime.sendMessage({ type: "toggle", enabled: en.checked });
 
+  const sb = document.getElementById("showButton");
+  sb.checked = st.showButton;
+  sb.onchange = () => chrome.runtime.sendMessage({ type: "toggleButton", enabled: sb.checked });
+
   document.getElementById("grab").onclick = async () => {
     const r = await chrome.runtime.sendMessage({ type: "send", payload: { url: tab.url, referrer: tab.url, kind: "video" } });
     if (r.ok) window.close(); else state.textContent = "Could not reach the app";

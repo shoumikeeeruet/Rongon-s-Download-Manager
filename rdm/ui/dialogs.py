@@ -52,7 +52,7 @@ def _row(*widgets):
 class AddDialog(QDialog):
     """Add one download. Detects by itself if the link is a file or a video page."""
 
-    def __init__(self, parent, manager, url="", filename="", headers=None, kind=None, size=-1):
+    def __init__(self, parent, manager, url="", filename="", headers=None, kind=None, size=-1, quality=""):
         super().__init__(parent)
         self.manager = manager
         self.settings = manager.settings
@@ -84,7 +84,7 @@ class AddDialog(QDialog):
         self.quality = QComboBox()
         for key, label in video.QUALITIES:
             self.quality.addItem(label, key)
-        idx = self.quality.findData(self.settings["video_quality"])
+        idx = self.quality.findData(quality or self.settings["video_quality"])
         self.quality.setCurrentIndex(max(0, idx))
         self.quality_lbl = QLabel("Quality")
 

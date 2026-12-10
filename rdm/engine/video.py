@@ -137,6 +137,10 @@ class VideoDownload:
                 self._files[fn] = (d.get("downloaded_bytes") or 0, total)
                 tot = sum(t for _, t in self._files.values())
             self.stage = "downloading"
+            title = (d.get("info_dict") or {}).get("title")
+            if title and not self.item.path:
+                ext = "mp3" if self.item.video_quality == "audio" else "mp4"
+                self.item.filename = f"{title[:150]}.{ext}"
             if tot:
                 self.item.size = int(tot)
         elif d.get("status") == "finished":

@@ -428,8 +428,15 @@ class MainWindow(QMainWindow):
                 headers["Referer"] = d["referrer"]
             if d.get("useragent"):
                 headers["User-Agent"] = d["useragent"]
-            if self.settings["show_add_dialog"] or d["kind"] == "video":
-                dlg = AddDialog(self, self.m, d["url"], d.get("filename", ""), headers, kind=d["kind"], size=d.get("size", -1))
+            quality = d.get("quality") or ""
+            if not self.settings["show_add_dialog"] and d["kind"] == "video" and quality:
+                # Quality was already chosen on the video's button: start straight away.
+                self.m.add(d["url"], filename="Video", kind="video", headers=headers, start=True,
+                           video_quality=quality)
+                self._notify("Video download started", d["url"])
+            elif self.settings["show_add_dialog"] or d["kind"] == "video":
+                dlg = AddDialog(self, self.m, d["url"], d.get("filename", ""), headers, kind=d["kind"],
+                                size=d.get("size", -1), quality=quality)
                 dlg.setAttribute(Qt.WA_DeleteOnClose)
                 dlg.setWindowFlag(Qt.WindowStaysOnTopHint, True)
                 dlg.show()
