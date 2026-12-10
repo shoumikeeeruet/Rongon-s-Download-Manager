@@ -44,7 +44,8 @@ def main(argv=None):
         try:
             info = video.fetch_info(url)
             res = {"ok": bool(info.get("heights")), "title": info["title"], "heights": info["heights"],
-                   "deno": video.deno_path(), "ffmpeg": video.ffmpeg_dir()}
+                   "deno": video.deno_path(), "ffmpeg": video.ffmpeg_dir(), "warnings": info.get("warnings"),
+                   "engine": video.engine_opts()}
         except Exception as e:  # noqa: BLE001
             res = {"ok": False, "error": str(e)[:500], "deno": video.deno_path()}
         with open(out, "w", encoding="utf-8") as f:

@@ -78,6 +78,11 @@ def format_for(quality, have_ffmpeg=True):
 
 
 class _Quiet:
+    """Keeps yt-dlp quiet but remembers warnings (shown when something fails)."""
+
+    def __init__(self):
+        self.warnings = []
+
     def debug(self, msg):
         pass
 
@@ -85,10 +90,10 @@ class _Quiet:
         pass
 
     def warning(self, msg):
-        pass
+        self.warnings.append(str(msg))
 
     def error(self, msg):
-        pass
+        self.warnings.append(str(msg))
 
 
 class _Cancelled(Exception):
@@ -99,13 +104,14 @@ def fetch_info(url, headers=None, timeout=30):
     """Returns dict: title, duration, thumbnail, heights(list), extractor, is_playlist."""
     import yt_dlp
 
+    log = _Quiet()
     opts = {
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
         "noplaylist": True,
         "socket_timeout": timeout,
-        "logger": _Quiet(),
+        "logger": log,
         "http_headers": clean_headers(url, headers),
         "ignore_no_formats_error": True,
     }
@@ -126,6 +132,7 @@ def fetch_info(url, headers=None, timeout=30):
         "extractor": info.get("extractor_key") or info.get("extractor") or "",
         "size": size,
         "webpage_url": info.get("webpage_url") or url,
+        "warnings": log.warnings[-6:],
     }
 
 
