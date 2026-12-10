@@ -1,4 +1,4 @@
 APP_NAME = "Rongon's Download Manager"
 APP_SHORT = "RDM"
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 BRIDGE_PORT = 47800

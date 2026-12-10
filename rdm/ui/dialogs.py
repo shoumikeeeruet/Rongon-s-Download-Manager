@@ -69,6 +69,7 @@ class AddDialog(QDialog):
         self.url.setPlaceholderText("Paste a download link or a video page link (YouTube, Facebook...)")
         self.state = QLabel("")
         self.state.setObjectName("hint")
+        self.state.setWordWrap(True)
         self.name = QLineEdit(filename)
         self.folder = QLineEdit()
         browse = QPushButton("Browse...")
@@ -175,8 +176,8 @@ class AddDialog(QDialog):
         self.now_btn.setEnabled(True)
         self.queue_btn.setEnabled(True)
         if err:
-            msg = str(err).replace("ERROR: ", "")
-            self.state.setText("Could not check the link: " + msg[:160] + "\nYou can still try to download it.")
+            msg = video.friendly_error(str(err).replace("ERROR: ", ""))
+            self.state.setText("Could not check the link: " + msg[:200] + "\nYou can still try to download it.")
             if not self.name.text() and self.kind != "video":
                 from ..util import filename_from_url
                 self.name.setText(filename_from_url(self.url.text().strip()))
@@ -198,6 +199,9 @@ class AddDialog(QDialog):
                     k = self.quality.itemData(i)
                     ok = k in ("best", "audio") or int(k) <= top
                     self.quality.model().item(i).setEnabled(ok)
+            if info.get("error"):
+                self.state.setText("Video found, but: " + info["error"][:220]
+                                   + "\nYou can still try - the app will retry with your browser sign-in.")
             if not video.ffmpeg_dir():
                 self.state.setText(self.state.text() + "  (ffmpeg not found: best single-file quality will be used)")
         else:

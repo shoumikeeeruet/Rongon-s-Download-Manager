@@ -54,14 +54,34 @@ def engine_opts():
     return opts
 
 
-def clean_headers(url, headers, user_agent=None):
-    """yt-dlp picks its own browser identity per site; for YouTube, browser
-    cookies/User-Agent from the extension often break it, so drop them there."""
-    out = {k: v for k, v in (headers or {}).items() if v and k.lower() != "user-agent"}
+def is_youtube(url):
     host = (url.split("/")[2] if "://" in url else "").lower()
-    if any(h in host for h in ("youtube.com", "youtu.be", "googlevideo.com")):
+    return any(h in host for h in ("youtube.com", "youtu.be", "googlevideo.com"))
+
+
+def clean_headers(url, headers, keep_cookies=None):
+    """yt-dlp picks its own browser identity per site. For YouTube we first try
+    without the browser's cookies (works best), and use them only if YouTube
+    asks to sign in / confirm you're not a bot."""
+    out = {k: v for k, v in (headers or {}).items() if v and k.lower() != "user-agent"}
+    if keep_cookies is None:
+        keep_cookies = not is_youtube(url)
+    if not keep_cookies:
         out.pop("Cookie", None)
     return out
+
+
+BOT_HINTS = ("not a bot", "sign in", "login required", "requested format is not available", "no video formats")
+
+
+def friendly_error(msg):
+    low = msg.lower()
+    if "not a bot" in low or "sign in" in low:
+        return ("YouTube asked to confirm you are not a bot. Open YouTube in your browser (signed in), "
+                "then use the 'Download this video' button on the video again.")
+    if "private" in low:
+        return "This video is private. Sign in to the site in your browser, then try again from the video's button."
+    return msg
 
 
 def format_for(quality, have_ffmpeg=True):
@@ -104,20 +124,26 @@ def fetch_info(url, headers=None, timeout=30):
     """Returns dict: title, duration, thumbnail, heights(list), extractor, is_playlist."""
     import yt_dlp
 
-    log = _Quiet()
-    opts = {
-        "quiet": True,
-        "no_warnings": True,
-        "skip_download": True,
-        "noplaylist": True,
-        "socket_timeout": timeout,
-        "logger": log,
-        "http_headers": clean_headers(url, headers),
-        "ignore_no_formats_error": True,
-    }
-    opts.update(engine_opts())
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(url, download=False)
+    def lookup(keep_cookies):
+        log = _Quiet()
+        opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "noplaylist": True,
+            "socket_timeout": timeout,
+            "logger": log,
+            "http_headers": clean_headers(url, headers, keep_cookies),
+            "ignore_no_formats_error": True,
+        }
+        opts.update(engine_opts())
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            return ydl.extract_info(url, download=False), log
+
+    info, log = lookup(None)
+    has_cookie = bool((headers or {}).get("Cookie"))
+    if not info.get("formats") and is_youtube(url) and has_cookie:
+        info, log = lookup(True)        # retry signed in with the browser's cookies
     if info.get("_type") == "playlist" and info.get("entries"):
         first = next((e for e in info["entries"] if e), None)
         if first:
@@ -133,6 +159,8 @@ def fetch_info(url, headers=None, timeout=30):
         "size": size,
         "webpage_url": info.get("webpage_url") or url,
         "warnings": log.warnings[-6:],
+        "error": "" if heights or not log.warnings else friendly_error(
+            next((w for w in log.warnings if "bot" in w.lower()), log.warnings[-1])),
     }
 
 
@@ -201,12 +229,23 @@ class VideoDownload:
             self.item.status_text = "Joining video and audio..." if "Merger" in (d.get("postprocessor") or "") else "Processing..."
 
     def run(self):
+        has_cookie = bool((self.item.headers or {}).get("Cookie"))
+        result = self._run_once(None)
+        if (result == "error" and has_cookie and is_youtube(self.item.url)
+                and any(h in (self.error or "").lower() for h in BOT_HINTS)):
+            self.error = None
+            result = self._run_once(True)   # try again signed in with the browser's cookies
+        if self.error:
+            self.error = friendly_error(self.error)
+        return result
+
+    def _run_once(self, keep_cookies):
         import yt_dlp
 
         it = self.item
         ff = ffmpeg_dir()
         quality = it.video_quality or "best"
-        headers = clean_headers(it.url, it.headers)
+        headers = clean_headers(it.url, it.headers, keep_cookies)
         opts = {
             "format": format_for(quality, bool(ff)),
             "outtmpl": os.path.join(it.folder, "%(title).150B.%(ext)s"),
